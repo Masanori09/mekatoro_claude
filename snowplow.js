@@ -571,12 +571,9 @@ function start(){
   let hasZ=false,hasD=false;for(let i=0;i<T.length;i++){if(WORK[i]&&T[i]===1&&IN[i])hasZ=true;if(T[i]===2&&IN[i])hasD=true}
   if(!hasZ){msg('敷地内に除雪範囲がありません。「除雪範囲」で敷地内を塗ってください。');return}
   if(!hasD){msg('敷地内に雪置き場がありません。「雪置き場」で敷地内を塗ってください。');return}
-  let dn=0;for(let i=0;i<T.length;i++)if(T[i]===2&&IN[i])dn++;
-  const need=total0*CS*CS,room=dn*CS*CS*CAPH;
-  if(room<need*1.03){R.short='雪置き場の容量が不足しています(雪の量 約'+Math.round(need*1000)+' L、置ける量 約'+Math.round(room*1000)+' L)。満杯になったら雪を残して開始位置に戻ります。';}
   inflate();R.segs=plan();R.plan=R.segs.map(s=>({...s}));R.started=true;
   if(!R.segs.length){msg('走行できるレーンがありません(範囲が狭すぎるか、境界・障害物で塞がれています)。');R.started=false;return}
-  msg(R.short||'走行レーン数: '+R.segs.length);const z=$('mapZoneStatus');if(z&&R.short)z.textContent=R.short}
+  msg('走行レーン数: '+R.segs.length)}
  running=!running;$('run').textContent=running?'⏸ 一時停止':'▶ 再開'}
 
 // ---- 描画 ----
