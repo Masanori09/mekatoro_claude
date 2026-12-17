@@ -411,6 +411,11 @@ function bestDumps(){const res=dijkstra(R,null),tiers=[0.35,0.7,1],candidates=[]
 // ---- 動作 ----
 // 現在の走行状態に応じて次の目的地を決めます。
 function decide(){
+ if(R.full){ // 雪置き場が満杯: 開始位置へ戻ってから終了する
+  const away=HOME&&Math.hypot(R.x-HOME.x,R.y-HOME.y)>0.03;
+  if(away&&(R.homeTries=(R.homeTries||0)+1)<=30){const rt=route(R,HOME,'move');if(rt){R.queue=rt;return}}
+  R.done=true;R.err=true;
+  msg('雪置き場が満杯か、安全に運べるルートがないため、除雪を途中で終了しました。雪置き場を広げてください。'+(away?'(開始位置へは戻れませんでした)':'開始位置に戻りました。'));return}
  if(R.phase==='dumping'){R.phase='work';
   if(R.resume){const p=R.resume;R.resume=null;const rt=route(R,p,'move');
    if(rt&&R.cur){R.queue=rt.concat([{x:R.cur.ex,y:R.cur.y,mode:'work',end:true}]);return}
@@ -422,7 +427,9 @@ function decide(){
    const candidateRoute=route(R,candidate,'carry');
    if(candidateRoute){d=candidate;rt=candidateRoute;break}
   }
-  if(!rt){R.done=true;R.err=true;msg('雪置き場に十分な空きがある安全なルートが見つからず停止しました。');return}
+  if(!rt){BAD.fill(0); // 回避記録で塞がれた可能性があるので一度だけやり直す
+   for(const candidate of bestDumps()){const r2=route(R,candidate,'carry');if(r2){d=candidate;rt=r2;break}}}
+  if(!rt){R.full=true;R.cur=null;R.resume=null;return decide()}
   R.dumpLim=d.lim;R.queue=rt.concat([{x:d.x,y:d.y,mode:'dump'}]);R.phase='dumping';return
  }
  while(R.segs.length){
@@ -451,7 +458,7 @@ function pickup(){
   if(WORK[i]&&T[i]===1&&IN[i]&&snow[i]>0&&snow[i]<=BH&&R.load+snow[i]*CS*CS<=CAP){R.load+=snow[i]*CS*CS;snow[i]=0}}}
 // 走行中に満杯になったら、その場で雪置き場へ向かう
 function checkFull(mode){
- if(R.load<CAP*0.94||R.needDump||R.phase==='dumping'||mode==='dump')return;
+ if(R.full||R.load<CAP*0.94||R.needDump||R.phase==='dumping'||mode==='dump')return;
  if(mode==='work'&&R.cur)R.resume={x:R.x,y:R.y};
  else{R.resume=null;
   if(mode==='move'){if(R.cur){R.segs.unshift(R.cur);R.cur=null}else R.home=false}}
@@ -564,6 +571,10 @@ function start(){
   let hasZ=false,hasD=false;for(let i=0;i<T.length;i++){if(WORK[i]&&T[i]===1&&IN[i])hasZ=true;if(T[i]===2&&IN[i])hasD=true}
   if(!hasZ){msg('敷地内に除雪範囲がありません。「除雪範囲」で敷地内を塗ってください。');return}
   if(!hasD){msg('敷地内に雪置き場がありません。「雪置き場」で敷地内を塗ってください。');return}
+  let dn=0;for(let i=0;i<T.length;i++)if(T[i]===2&&IN[i])dn++;
+  const need=total0*CS*CS,room=dn*CS*CS*CAPH;
+  if(room<need*1.03){const s='雪置き場が足りないため開始できません。雪の量 約'+Math.round(need*1000)+' L に対し、置ける量は約'+Math.round(room*1000)+' Lです。雪置き場を今の約'+(Math.ceil(need*1.1/room*10)/10)+'倍以上に広げるか、除雪範囲や積雪深を減らしてください。';
+   msg(s);const z=$('mapZoneStatus');if(z)z.textContent=s;return}
   inflate();R.segs=plan();R.plan=R.segs.map(s=>({...s}));R.started=true;
   if(!R.segs.length){msg('走行できるレーンがありません(範囲が狭すぎるか、境界・障害物で塞がれています)。');R.started=false;return}
   msg('走行レーン数: '+R.segs.length)}
